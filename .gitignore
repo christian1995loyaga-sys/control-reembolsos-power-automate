@@ -1,0 +1,4 @@
+# Secretos y copias originales del flujo
+.env
+*.key
+*_original.zip

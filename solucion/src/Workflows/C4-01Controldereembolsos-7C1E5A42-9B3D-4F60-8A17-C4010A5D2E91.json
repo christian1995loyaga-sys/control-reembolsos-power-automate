@@ -1,0 +1,637 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_aprobaciones"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      },
+      "shared_outlook": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_outlook"
+        },
+        "api": {
+          "name": "shared_outlook"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "TodosLosDias5pm": {
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "SA Pacific Standard Time",
+            "schedule": {
+              "hours": [
+                "17"
+              ],
+              "minutes": [
+                0
+              ]
+            }
+          },
+          "type": "Recurrence"
+        }
+      },
+      "actions": {
+        "InicializarVarTotal": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varTotal",
+                "type": "float",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "InicializarVarBloques": {
+          "runAfter": {
+            "InicializarVarTotal": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varBloques",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "CorreoJefe": {
+          "runAfter": {
+            "InicializarVarBloques": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "jefe@example.com"
+        },
+        "CorreoAdministracion": {
+          "runAfter": {
+            "CorreoJefe": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "administracion@example.com"
+        },
+        "ProbarFalla": {
+          "runAfter": {
+            "CorreoAdministracion": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "NO",
+          "description": "Para el caso 7, cambiar NO por SI"
+        },
+        "Try": {
+          "actions": {
+            "Gastos": {
+              "type": "Compose",
+              "inputs": [
+                {
+                  "CodigoUsuario": "E001",
+                  "Nombre": "Luis Mena",
+                  "Correo": "luis.mena@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Movilidad",
+                  "Monto": 80,
+                  "NrFactura": "F001-101"
+                },
+                {
+                  "CodigoUsuario": "E002",
+                  "Nombre": "Carla Díaz",
+                  "Correo": "carla.diaz@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Alimentación",
+                  "Monto": 200,
+                  "NrFactura": "F001-110"
+                },
+                {
+                  "CodigoUsuario": "E002",
+                  "Nombre": "Carla Díaz",
+                  "Correo": "carla.diaz@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Hospedaje",
+                  "Monto": 150,
+                  "NrFactura": "F001-111"
+                },
+                {
+                  "CodigoUsuario": "E003",
+                  "Nombre": "Jorge Ruiz",
+                  "Correo": "jorge.ruiz@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Materiales",
+                  "Monto": 500,
+                  "NrFactura": "F001-120"
+                },
+                {
+                  "CodigoUsuario": "E004",
+                  "Nombre": "Marta Lara",
+                  "Correo": "marta.lara@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Publicidad",
+                  "Monto": 40,
+                  "NrFactura": "F001-245"
+                },
+                {
+                  "CodigoUsuario": "E004",
+                  "Nombre": "Marta Lara",
+                  "Correo": "marta.lara@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Publicidad",
+                  "Monto": 40,
+                  "NrFactura": "F001-245"
+                },
+                {
+                  "CodigoUsuario": "E005",
+                  "Nombre": "Pedro Soto",
+                  "Correo": "pedro.soto@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Alimentación",
+                  "Monto": 120,
+                  "NrFactura": "F001-130"
+                },
+                {
+                  "CodigoUsuario": "E005",
+                  "Nombre": "Pedro Soto",
+                  "Correo": "pedro.soto@example.com",
+                  "FechaGasto": "2026-12-14",
+                  "Motivo": "Movilidad",
+                  "Monto": 80,
+                  "NrFactura": "F001-131"
+                }
+              ],
+              "description": "Matriz de entrada. Para el caso 6, reemplazar por []"
+            },
+            "SimularFalla": {
+              "actions": {
+                "ErrorProvocado": {
+                  "type": "Compose",
+                  "inputs": "@int(outputs('ProbarFalla'))"
+                }
+              },
+              "runAfter": {
+                "Gastos": [
+                  "Succeeded"
+                ]
+              },
+              "else": {
+                "actions": {}
+              },
+              "expression": {
+                "equals": [
+                  "@outputs('ProbarFalla')",
+                  "SI"
+                ]
+              },
+              "type": "If"
+            },
+            "SeleccionarClaves": {
+              "runAfter": {
+                "SimularFalla": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Gastos')",
+                "select": "@concat(item()?['CodigoUsuario'], '|', item()?['FechaGasto'])"
+              }
+            },
+            "SeleccionarFacturas": {
+              "runAfter": {
+                "SeleccionarClaves": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('Gastos')",
+                "select": "@concat(item()?['CodigoUsuario'], '|', item()?['NrFactura'])"
+              }
+            },
+            "ClavesUnicas": {
+              "runAfter": {
+                "SeleccionarFacturas": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@union(body('SeleccionarClaves'), body('SeleccionarClaves'))"
+            },
+            "AgruparBloques": {
+              "foreach": "@outputs('ClavesUnicas')",
+              "actions": {
+                "ReiniciarTotal": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "varTotal",
+                    "value": 0
+                  }
+                },
+                "FiltrarBloque": {
+                  "runAfter": {
+                    "ReiniciarTotal": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@outputs('Gastos')",
+                    "where": "@equals(concat(item()?['CodigoUsuario'], '|', item()?['FechaGasto']), items('AgruparBloques'))"
+                  },
+                  "description": "Gastos de una persona en una fecha"
+                },
+                "SumarGastos": {
+                  "foreach": "@body('FiltrarBloque')",
+                  "actions": {
+                    "IncrementarTotal": {
+                      "type": "IncrementVariable",
+                      "inputs": {
+                        "name": "varTotal",
+                        "value": "@items('SumarGastos')?['Monto']"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "FiltrarBloque": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Foreach",
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  }
+                },
+                "FiltrarRepetidos": {
+                  "runAfter": {
+                    "SumarGastos": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('FiltrarBloque')",
+                    "where": "@greater(length(split(concat(';', join(body('SeleccionarFacturas'), ';;'), ';'), concat(';', item()?['CodigoUsuario'], '|', item()?['NrFactura'], ';'))), 2)"
+                  },
+                  "description": "Facturas que la misma persona registró más de una vez"
+                },
+                "AnexarBloque": {
+                  "runAfter": {
+                    "FiltrarRepetidos": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "varBloques",
+                    "value": {
+                      "nombre": "@first(body('FiltrarBloque'))?['Nombre']",
+                      "correo": "@first(body('FiltrarBloque'))?['Correo']",
+                      "fecha": "@first(body('FiltrarBloque'))?['FechaGasto']",
+                      "total": "@variables('varTotal')",
+                      "repetidos": "@length(body('FiltrarRepetidos'))",
+                      "gastos": "@body('FiltrarBloque')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "ClavesUnicas": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "De uno en uno, porque usa variables",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            },
+            "ResolverBloques": {
+              "foreach": "@variables('varBloques')",
+              "actions": {
+                "SeleccionarColumnas": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@items('ResolverBloques')?['gastos']",
+                    "select": {
+                      "Fecha": "@item()?['FechaGasto']",
+                      "Motivo": "@item()?['Motivo']",
+                      "Factura": "@item()?['NrFactura']",
+                      "Monto (S/)": "@formatNumber(item()?['Monto'], 'N2')"
+                    }
+                  }
+                },
+                "CrearTabla": {
+                  "runAfter": {
+                    "SeleccionarColumnas": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Table",
+                  "inputs": {
+                    "from": "@body('SeleccionarColumnas')",
+                    "format": "HTML"
+                  }
+                },
+                "TablaConFormato": {
+                  "runAfter": {
+                    "CrearTabla": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@replace(body('CrearTabla'), '<table>', '<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\">')"
+                },
+                "NecesitaJefe": {
+                  "actions": {
+                    "LineasDetalle": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@items('ResolverBloques')?['gastos']",
+                        "select": "@concat('- ', item()?['Motivo'], ' | Factura ', item()?['NrFactura'], ' | S/ ', formatNumber(item()?['Monto'], 'N2'))"
+                      }
+                    },
+                    "PedirAprobacion": {
+                      "runAfter": {
+                        "LineasDetalle": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnectionWebhook",
+                      "inputs": {
+                        "parameters": {
+                          "approvalType": "Basic",
+                          "WebhookApprovalCreationInput/title": "@{if(greater(items('ResolverBloques')?['repetidos'], 0), 'Posible duplicado', 'Requiere tu revisión')}: gastos de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                          "WebhookApprovalCreationInput/assignedTo": "@outputs('CorreoJefe')",
+                          "WebhookApprovalCreationInput/details": "@concat('**Colaborador:** ', items('ResolverBloques')?['nombre'], decodeUriComponent('%0A%0A'), '**Fecha del gasto:** ', items('ResolverBloques')?['fecha'], decodeUriComponent('%0A%0A'), '**Total:** S/ ', formatNumber(items('ResolverBloques')?['total'], 'N2'), decodeUriComponent('%0A%0A'), if(greater(items('ResolverBloques')?['repetidos'], 0), '**ADVERTENCIA: posible duplicado, la misma factura aparece más de una vez.**', 'Motivo: la suma supera S/ 200.'), decodeUriComponent('%0A%0A'), join(body('LineasDetalle'), decodeUriComponent('%0A')))",
+                          "WebhookApprovalCreationInput/enableNotifications": true,
+                          "WebhookApprovalCreationInput/enableReassignment": true
+                        },
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals",
+                          "operationId": "StartAndWaitForAnApproval",
+                          "connectionName": "shared_approvals"
+                        }
+                      },
+                      "description": "Una sola aprobación por persona y fecha"
+                    },
+                    "JefeAprobo": {
+                      "actions": {
+                        "JefeAproboAdministracion": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "emailMessage/To": "@outputs('CorreoAdministracion')",
+                              "emailMessage/Subject": "Aprobado: reembolso de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                              "emailMessage/Body": "<p>El jefe aprobó el reembolso de <b>@{items('ResolverBloques')?['nombre']}</b> del @{items('ResolverBloques')?['fecha']} por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Coordinar el pago con Contabilidad.</p>@{outputs('TablaConFormato')}",
+                              "emailMessage/Importance": "Normal"
+                            },
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                              "operationId": "SendEmailV2",
+                              "connectionName": "shared_outlook"
+                            }
+                          }
+                        },
+                        "JefeAproboColaborador": {
+                          "runAfter": {
+                            "JefeAproboAdministracion": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                              "emailMessage/Subject": "Aprobado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                              "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>El jefe aprobó tus gastos por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Administración coordinará el reembolso.</p>@{outputs('TablaConFormato')}",
+                              "emailMessage/Importance": "Normal"
+                            },
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                              "operationId": "SendEmailV2",
+                              "connectionName": "shared_outlook"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "PedirAprobacion": [
+                          "Succeeded"
+                        ]
+                      },
+                      "else": {
+                        "actions": {
+                          "RechazadoColaborador": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "parameters": {
+                                "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                                "emailMessage/Subject": "Rechazado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                                "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>El jefe rechazó tus gastos por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>.</p><p><b>Comentario del jefe:</b> @{if(empty(first(outputs('PedirAprobacion')?['body/responses'])?['comments']), 'Sin comentario', first(outputs('PedirAprobacion')?['body/responses'])?['comments'])}</p>@{outputs('TablaConFormato')}",
+                                "emailMessage/Importance": "Normal"
+                              },
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                                "operationId": "SendEmailV2",
+                                "connectionName": "shared_outlook"
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@outputs('PedirAprobacion')?['body/outcome']",
+                              "Approve"
+                            ]
+                          }
+                        ]
+                      },
+                      "type": "If",
+                      "description": "Segundo ramal: Aprobado o Rechazado"
+                    }
+                  },
+                  "runAfter": {
+                    "TablaConFormato": [
+                      "Succeeded"
+                    ]
+                  },
+                  "else": {
+                    "actions": {
+                      "AprobadoAdministracion": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "emailMessage/To": "@outputs('CorreoAdministracion')",
+                            "emailMessage/Subject": "Aprobado: reembolso de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                            "emailMessage/Body": "<p>Se aprobó automáticamente el reembolso de <b>@{items('ResolverBloques')?['nombre']}</b> del @{items('ResolverBloques')?['fecha']} por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Coordinar el pago con Contabilidad.</p>@{outputs('TablaConFormato')}",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                            "operationId": "SendEmailV2",
+                            "connectionName": "shared_outlook"
+                          }
+                        }
+                      },
+                      "AprobadoColaborador": {
+                        "runAfter": {
+                          "AprobadoAdministracion": [
+                            "Succeeded"
+                          ]
+                        },
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                            "emailMessage/Subject": "Aprobado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                            "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>Tus gastos fueron aprobados por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Administración coordinará el reembolso.</p>@{outputs('TablaConFormato')}",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                            "operationId": "SendEmailV2",
+                            "connectionName": "shared_outlook"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "expression": {
+                    "or": [
+                      {
+                        "greater": [
+                          "@items('ResolverBloques')?['total']",
+                          200
+                        ]
+                      },
+                      {
+                        "greater": [
+                          "@items('ResolverBloques')?['repetidos']",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "type": "If",
+                  "description": "Más de S/ 200 o posible duplicado"
+                }
+              },
+              "runAfter": {
+                "AgruparBloques": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "En paralelo: si el jefe tarda con una persona, las demás no esperan",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 20
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "ProbarFalla": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope"
+        },
+        "Catch": {
+          "actions": {
+            "FiltrarErrores": {
+              "type": "Query",
+              "inputs": {
+                "from": "@result('Try')",
+                "where": "@equals(item()?['status'], 'Failed')"
+              }
+            },
+            "AvisarFalla": {
+              "runAfter": {
+                "FiltrarErrores": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "emailMessage/To": "@outputs('CorreoAdministracion')",
+                  "emailMessage/Subject": "Falló el flujo Control de reembolsos",
+                  "emailMessage/Body": "<p>El flujo falló en el paso <b>@{first(body('FiltrarErrores'))?['name']}</b>.</p><p>Revisa el historial de ejecución. Algunos avisos pueden no haberse enviado.</p>",
+                  "emailMessage/Importance": "Normal"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                  "operationId": "SendEmailV2",
+                  "connectionName": "shared_outlook"
+                }
+              }
+            },
+            "FinalizarConError": {
+              "runAfter": {
+                "AvisarFalla": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "ErrorReembolsos",
+                  "message": "Falló el control de reembolsos. Revisar el ámbito Try."
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
