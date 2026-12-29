@@ -1,0 +1,907 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_approvals": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_c403_approvals"
+        },
+        "api": {
+          "name": "shared_approvals"
+        }
+      },
+      "shared_outlook": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_c403_outlook"
+        },
+        "api": {
+          "name": "shared_outlook"
+        }
+      },
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_c403_sharepointonline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "TodosLosDias5pm": {
+          "recurrence": {
+            "frequency": "Day",
+            "interval": 1,
+            "timeZone": "SA Pacific Standard Time",
+            "schedule": {
+              "hours": [
+                "17"
+              ],
+              "minutes": [
+                0
+              ]
+            }
+          },
+          "type": "Recurrence"
+        }
+      },
+      "actions": {
+        "InicializarVarTotal": {
+          "runAfter": {},
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varTotal",
+                "type": "float",
+                "value": 0
+              }
+            ]
+          }
+        },
+        "InicializarVarBloques": {
+          "runAfter": {
+            "InicializarVarTotal": [
+              "Succeeded"
+            ]
+          },
+          "type": "InitializeVariable",
+          "inputs": {
+            "variables": [
+              {
+                "name": "varBloques",
+                "type": "array",
+                "value": []
+              }
+            ]
+          }
+        },
+        "CorreoJefe": {
+          "runAfter": {
+            "InicializarVarBloques": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "jefe@example.com"
+        },
+        "CorreoAdministracion": {
+          "runAfter": {
+            "CorreoJefe": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "administracion@example.com"
+        },
+        "ProbarFalla": {
+          "runAfter": {
+            "CorreoAdministracion": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": "NO",
+          "description": "Cambiar NO por SI para simular una falla y probar el Catch"
+        },
+        "Try": {
+          "actions": {
+            "LeerIncompletos": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "table": "ReembolsosGastos",
+                  "$filter": "Estado eq 'Pendiente' and (CodigoUsuario eq null or Correo eq null or FechaGasto eq null or NrFactura eq null or Monto eq null or Monto le 0)",
+                  "$orderby": "ID asc",
+                  "$top": 5000
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "connectionName": "shared_sharepointonline"
+                }
+              },
+              "description": "Gastos con datos obligatorios vacíos o monto no válido"
+            },
+            "MarcarIncompletos": {
+              "foreach": "@outputs('LeerIncompletos')?['body/value']",
+              "actions": {
+                "ActualizarIncompleto": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                      "table": "ReembolsosGastos",
+                      "id": "@items('MarcarIncompletos')?['ID']",
+                      "item/Estado": "Incompleto",
+                      "item/MotivoRevision": "Faltan datos obligatorios o el monto no es válido",
+                      "item/FechaResolucion": "@utcNow()",
+                      "item/IdEjecucion": "@workflow()?['run']?['name']"
+                    },
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "operationId": "PatchItem",
+                      "connectionName": "shared_sharepointonline"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "LeerIncompletos": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "Quedan señalados en la lista en vez de ignorarse",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 5
+                }
+              }
+            },
+            "LeerPendientes": {
+              "runAfter": {
+                "MarcarIncompletos": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "table": "ReembolsosGastos",
+                  "$filter": "Estado eq 'Pendiente' and CodigoUsuario ne null and Correo ne null and FechaGasto ne null and NrFactura ne null and Monto gt 0",
+                  "$orderby": "ID asc",
+                  "$top": 5000
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "connectionName": "shared_sharepointonline"
+                }
+              },
+              "description": "Solo gastos pendientes y con datos completos"
+            },
+            "LeerHistorial": {
+              "runAfter": {
+                "LeerPendientes": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "table": "ReembolsosGastos",
+                  "$filter": "CodigoUsuario ne null and NrFactura ne null",
+                  "$orderby": "ID desc",
+                  "$top": 5000
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "connectionName": "shared_sharepointonline"
+                }
+              },
+              "description": "Toda la lista, para detectar facturas registradas en días anteriores"
+            },
+            "Gastos": {
+              "runAfter": {
+                "LeerHistorial": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('LeerPendientes')?['body/value']",
+                "select": {
+                  "Id": "@item()?['ID']",
+                  "CodigoUsuario": "@item()?['CodigoUsuario']",
+                  "Nombre": "@item()?['Nombre']",
+                  "Correo": "@item()?['Correo']",
+                  "FechaGasto": "@item()?['FechaGasto']",
+                  "Motivo": "@item()?['Motivo']",
+                  "Monto": "@item()?['Monto']",
+                  "NrFactura": "@item()?['NrFactura']"
+                }
+              }
+            },
+            "SeleccionarClaves": {
+              "runAfter": {
+                "Gastos": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@body('Gastos')",
+                "select": "@concat(item()?['CodigoUsuario'], '|', item()?['FechaGasto'])"
+              }
+            },
+            "SeleccionarFacturas": {
+              "runAfter": {
+                "SeleccionarClaves": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Select",
+              "inputs": {
+                "from": "@outputs('LeerHistorial')?['body/value']",
+                "select": "@concat(item()?['CodigoUsuario'], '|', item()?['NrFactura'])"
+              }
+            },
+            "ClavesUnicas": {
+              "runAfter": {
+                "SeleccionarFacturas": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Compose",
+              "inputs": "@union(body('SeleccionarClaves'), body('SeleccionarClaves'))"
+            },
+            "AgruparBloques": {
+              "foreach": "@outputs('ClavesUnicas')",
+              "actions": {
+                "ReiniciarTotal": {
+                  "type": "SetVariable",
+                  "inputs": {
+                    "name": "varTotal",
+                    "value": 0
+                  }
+                },
+                "FiltrarBloque": {
+                  "runAfter": {
+                    "ReiniciarTotal": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('Gastos')",
+                    "where": "@equals(concat(item()?['CodigoUsuario'], '|', item()?['FechaGasto']), items('AgruparBloques'))"
+                  },
+                  "description": "Gastos de una persona en una fecha"
+                },
+                "SumarGastos": {
+                  "foreach": "@body('FiltrarBloque')",
+                  "actions": {
+                    "IncrementarTotal": {
+                      "type": "IncrementVariable",
+                      "inputs": {
+                        "name": "varTotal",
+                        "value": "@items('SumarGastos')?['Monto']"
+                      }
+                    }
+                  },
+                  "runAfter": {
+                    "FiltrarBloque": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Foreach",
+                  "runtimeConfiguration": {
+                    "concurrency": {
+                      "repetitions": 1
+                    }
+                  }
+                },
+                "FiltrarRepetidos": {
+                  "runAfter": {
+                    "SumarGastos": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Query",
+                  "inputs": {
+                    "from": "@body('FiltrarBloque')",
+                    "where": "@greater(length(split(concat(';', join(body('SeleccionarFacturas'), ';;'), ';'), concat(';', item()?['CodigoUsuario'], '|', item()?['NrFactura'], ';'))), 2)"
+                  },
+                  "description": "Facturas que la misma persona registró más de una vez"
+                },
+                "AnexarBloque": {
+                  "runAfter": {
+                    "FiltrarRepetidos": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "AppendToArrayVariable",
+                  "inputs": {
+                    "name": "varBloques",
+                    "value": {
+                      "nombre": "@first(body('FiltrarBloque'))?['Nombre']",
+                      "correo": "@first(body('FiltrarBloque'))?['Correo']",
+                      "fecha": "@first(body('FiltrarBloque'))?['FechaGasto']",
+                      "total": "@variables('varTotal')",
+                      "repetidos": "@length(body('FiltrarRepetidos'))",
+                      "gastos": "@body('FiltrarBloque')"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "ClavesUnicas": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "De uno en uno, porque usa variables",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              }
+            },
+            "ResolverBloques": {
+              "foreach": "@variables('varBloques')",
+              "actions": {
+                "SeleccionarColumnas": {
+                  "type": "Select",
+                  "inputs": {
+                    "from": "@items('ResolverBloques')?['gastos']",
+                    "select": {
+                      "Fecha": "@item()?['FechaGasto']",
+                      "Motivo": "@item()?['Motivo']",
+                      "Factura": "@item()?['NrFactura']",
+                      "Monto (S/)": "@formatNumber(item()?['Monto'], 'N2')"
+                    }
+                  }
+                },
+                "CrearTabla": {
+                  "runAfter": {
+                    "SeleccionarColumnas": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Table",
+                  "inputs": {
+                    "from": "@body('SeleccionarColumnas')",
+                    "format": "HTML"
+                  }
+                },
+                "TablaConFormato": {
+                  "runAfter": {
+                    "CrearTabla": [
+                      "Succeeded"
+                    ]
+                  },
+                  "type": "Compose",
+                  "inputs": "@replace(body('CrearTabla'), '<table>', '<table border=\"1\" cellpadding=\"6\" style=\"border-collapse:collapse\">')"
+                },
+                "NecesitaJefe": {
+                  "actions": {
+                    "MarcarEnRevision": {
+                      "foreach": "@items('ResolverBloques')?['gastos']",
+                      "actions": {
+                        "ActualizarEnRevision": {
+                          "runAfter": {},
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                              "table": "ReembolsosGastos",
+                              "id": "@items('MarcarEnRevision')?['Id']",
+                              "item/Estado": "En revisión",
+                              "item/TotalDia": "@items('ResolverBloques')?['total']",
+                              "item/MotivoRevision": "@{if(and(greater(items('ResolverBloques')?['repetidos'], 0), greater(items('ResolverBloques')?['total'], 200)), 'Posible duplicado y supera S/ 200', if(greater(items('ResolverBloques')?['repetidos'], 0), 'Posible duplicado', 'Supera S/ 200'))}",
+                              "item/IdEjecucion": "@workflow()?['run']?['name']"
+                            },
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                              "operationId": "PatchItem",
+                              "connectionName": "shared_sharepointonline"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {},
+                      "type": "Foreach",
+                      "description": "Estado = En revisión en cada gasto del bloque",
+                      "runtimeConfiguration": {
+                        "concurrency": {
+                          "repetitions": 5
+                        }
+                      }
+                    },
+                    "SimularFalla": {
+                      "actions": {
+                        "ErrorProvocado": {
+                          "type": "Compose",
+                          "inputs": "@int(outputs('ProbarFalla'))"
+                        }
+                      },
+                      "runAfter": {
+                        "MarcarEnRevision": [
+                          "Succeeded"
+                        ]
+                      },
+                      "else": {
+                        "actions": {}
+                      },
+                      "expression": {
+                        "equals": [
+                          "@outputs('ProbarFalla')",
+                          "SI"
+                        ]
+                      },
+                      "type": "If"
+                    },
+                    "LineasDetalle": {
+                      "type": "Select",
+                      "inputs": {
+                        "from": "@items('ResolverBloques')?['gastos']",
+                        "select": "@concat('- ', item()?['Motivo'], ' | Factura ', item()?['NrFactura'], ' | S/ ', formatNumber(item()?['Monto'], 'N2'))"
+                      },
+                      "runAfter": {
+                        "SimularFalla": [
+                          "Succeeded"
+                        ]
+                      }
+                    },
+                    "PedirAprobacion": {
+                      "runAfter": {
+                        "LineasDetalle": [
+                          "Succeeded"
+                        ]
+                      },
+                      "type": "OpenApiConnectionWebhook",
+                      "inputs": {
+                        "parameters": {
+                          "approvalType": "Basic",
+                          "WebhookApprovalCreationInput/title": "@{if(greater(items('ResolverBloques')?['repetidos'], 0), 'Posible duplicado', 'Requiere tu revisión')}: gastos de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                          "WebhookApprovalCreationInput/assignedTo": "@outputs('CorreoJefe')",
+                          "WebhookApprovalCreationInput/details": "@concat('**Colaborador:** ', items('ResolverBloques')?['nombre'], decodeUriComponent('%0A%0A'), '**Fecha del gasto:** ', items('ResolverBloques')?['fecha'], decodeUriComponent('%0A%0A'), '**Total:** S/ ', formatNumber(items('ResolverBloques')?['total'], 'N2'), decodeUriComponent('%0A%0A'), if(greater(items('ResolverBloques')?['repetidos'], 0), '**ADVERTENCIA: posible duplicado, la misma factura ya figura en la lista de gastos.**', 'Motivo: la suma supera S/ 200.'), decodeUriComponent('%0A%0A'), join(body('LineasDetalle'), decodeUriComponent('%0A')))",
+                          "WebhookApprovalCreationInput/enableNotifications": true,
+                          "WebhookApprovalCreationInput/enableReassignment": true
+                        },
+                        "host": {
+                          "apiId": "/providers/Microsoft.PowerApps/apis/shared_approvals",
+                          "operationId": "StartAndWaitForAnApproval",
+                          "connectionName": "shared_approvals"
+                        }
+                      },
+                      "description": "Una sola aprobación por persona y fecha",
+                      "limit": {
+                        "timeout": "P28D"
+                      }
+                    },
+                    "JefeAprobo": {
+                      "actions": {
+                        "MarcarAprobadoPorJefe": {
+                          "foreach": "@items('ResolverBloques')?['gastos']",
+                          "actions": {
+                            "ActualizarAprobadoPorJefe": {
+                              "runAfter": {},
+                              "type": "OpenApiConnection",
+                              "inputs": {
+                                "parameters": {
+                                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                                  "table": "ReembolsosGastos",
+                                  "id": "@items('MarcarAprobadoPorJefe')?['Id']",
+                                  "item/Estado": "Aprobado",
+                                  "item/ResueltoPor": "@{first(outputs('PedirAprobacion')?['body/responses'])?['responder']?['displayName']}",
+                                  "item/ComentarioJefe": "@{first(outputs('PedirAprobacion')?['body/responses'])?['comments']}",
+                                  "item/FechaResolucion": "@utcNow()"
+                                },
+                                "host": {
+                                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                                  "operationId": "PatchItem",
+                                  "connectionName": "shared_sharepointonline"
+                                }
+                              }
+                            }
+                          },
+                          "runAfter": {},
+                          "type": "Foreach",
+                          "description": "Estado = Aprobado, con quién y cuándo lo decidió",
+                          "runtimeConfiguration": {
+                            "concurrency": {
+                              "repetitions": 5
+                            }
+                          }
+                        },
+                        "JefeAproboAdministracion": {
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "emailMessage/To": "@outputs('CorreoAdministracion')",
+                              "emailMessage/Subject": "Aprobado: reembolso de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                              "emailMessage/Body": "<p>El jefe aprobó el reembolso de <b>@{items('ResolverBloques')?['nombre']}</b> del @{items('ResolverBloques')?['fecha']} por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Coordinar el pago con Contabilidad.</p>@{outputs('TablaConFormato')}",
+                              "emailMessage/Importance": "Normal"
+                            },
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                              "operationId": "SendEmailV2",
+                              "connectionName": "shared_outlook"
+                            }
+                          },
+                          "runAfter": {
+                            "MarcarAprobadoPorJefe": [
+                              "Succeeded"
+                            ]
+                          }
+                        },
+                        "JefeAproboColaborador": {
+                          "runAfter": {
+                            "JefeAproboAdministracion": [
+                              "Succeeded"
+                            ]
+                          },
+                          "type": "OpenApiConnection",
+                          "inputs": {
+                            "parameters": {
+                              "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                              "emailMessage/Subject": "Aprobado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                              "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>El jefe aprobó tus gastos por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Administración coordinará el reembolso.</p>@{outputs('TablaConFormato')}",
+                              "emailMessage/Importance": "Normal"
+                            },
+                            "host": {
+                              "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                              "operationId": "SendEmailV2",
+                              "connectionName": "shared_outlook"
+                            }
+                          }
+                        }
+                      },
+                      "runAfter": {
+                        "PedirAprobacion": [
+                          "Succeeded"
+                        ]
+                      },
+                      "else": {
+                        "actions": {
+                          "MarcarRechazado": {
+                            "foreach": "@items('ResolverBloques')?['gastos']",
+                            "actions": {
+                              "ActualizarRechazado": {
+                                "runAfter": {},
+                                "type": "OpenApiConnection",
+                                "inputs": {
+                                  "parameters": {
+                                    "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                                    "table": "ReembolsosGastos",
+                                    "id": "@items('MarcarRechazado')?['Id']",
+                                    "item/Estado": "Rechazado",
+                                    "item/ResueltoPor": "@{first(outputs('PedirAprobacion')?['body/responses'])?['responder']?['displayName']}",
+                                    "item/ComentarioJefe": "@{first(outputs('PedirAprobacion')?['body/responses'])?['comments']}",
+                                    "item/FechaResolucion": "@utcNow()"
+                                  },
+                                  "host": {
+                                    "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                                    "operationId": "PatchItem",
+                                    "connectionName": "shared_sharepointonline"
+                                  }
+                                }
+                              }
+                            },
+                            "runAfter": {},
+                            "type": "Foreach",
+                            "description": "Estado = Rechazado, con el comentario del jefe",
+                            "runtimeConfiguration": {
+                              "concurrency": {
+                                "repetitions": 5
+                              }
+                            }
+                          },
+                          "RechazadoColaborador": {
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "parameters": {
+                                "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                                "emailMessage/Subject": "Rechazado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                                "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>El jefe rechazó tus gastos por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>.</p><p><b>Comentario del jefe:</b> @{if(empty(first(outputs('PedirAprobacion')?['body/responses'])?['comments']), 'Sin comentario', first(outputs('PedirAprobacion')?['body/responses'])?['comments'])}</p>@{outputs('TablaConFormato')}",
+                                "emailMessage/Importance": "Normal"
+                              },
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                                "operationId": "SendEmailV2",
+                                "connectionName": "shared_outlook"
+                              }
+                            },
+                            "runAfter": {
+                              "MarcarRechazado": [
+                                "Succeeded"
+                              ]
+                            }
+                          }
+                        }
+                      },
+                      "expression": {
+                        "and": [
+                          {
+                            "equals": [
+                              "@outputs('PedirAprobacion')?['body/outcome']",
+                              "Approve"
+                            ]
+                          }
+                        ]
+                      },
+                      "type": "If",
+                      "description": "Segundo ramal: Aprobado o Rechazado"
+                    }
+                  },
+                  "runAfter": {
+                    "TablaConFormato": [
+                      "Succeeded"
+                    ]
+                  },
+                  "else": {
+                    "actions": {
+                      "MarcarAprobado": {
+                        "foreach": "@items('ResolverBloques')?['gastos']",
+                        "actions": {
+                          "ActualizarAprobado": {
+                            "runAfter": {},
+                            "type": "OpenApiConnection",
+                            "inputs": {
+                              "parameters": {
+                                "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                                "table": "ReembolsosGastos",
+                                "id": "@items('MarcarAprobado')?['Id']",
+                                "item/Estado": "Aprobado",
+                                "item/TotalDia": "@items('ResolverBloques')?['total']",
+                                "item/MotivoRevision": "Automático",
+                                "item/ResueltoPor": "Flujo",
+                                "item/FechaResolucion": "@utcNow()",
+                                "item/IdEjecucion": "@workflow()?['run']?['name']"
+                              },
+                              "host": {
+                                "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                                "operationId": "PatchItem",
+                                "connectionName": "shared_sharepointonline"
+                              }
+                            }
+                          }
+                        },
+                        "runAfter": {},
+                        "type": "Foreach",
+                        "description": "Estado = Aprobado en cada gasto del bloque",
+                        "runtimeConfiguration": {
+                          "concurrency": {
+                            "repetitions": 5
+                          }
+                        }
+                      },
+                      "AprobadoAdministracion": {
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "emailMessage/To": "@outputs('CorreoAdministracion')",
+                            "emailMessage/Subject": "Aprobado: reembolso de @{items('ResolverBloques')?['nombre']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                            "emailMessage/Body": "<p>Se aprobó automáticamente el reembolso de <b>@{items('ResolverBloques')?['nombre']}</b> del @{items('ResolverBloques')?['fecha']} por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Coordinar el pago con Contabilidad.</p>@{outputs('TablaConFormato')}",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                            "operationId": "SendEmailV2",
+                            "connectionName": "shared_outlook"
+                          }
+                        },
+                        "runAfter": {
+                          "MarcarAprobado": [
+                            "Succeeded"
+                          ]
+                        }
+                      },
+                      "AprobadoColaborador": {
+                        "runAfter": {
+                          "AprobadoAdministracion": [
+                            "Succeeded"
+                          ]
+                        },
+                        "type": "OpenApiConnection",
+                        "inputs": {
+                          "parameters": {
+                            "emailMessage/To": "@items('ResolverBloques')?['correo']",
+                            "emailMessage/Subject": "Aprobado: tus gastos del @{items('ResolverBloques')?['fecha']} · S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}",
+                            "emailMessage/Body": "<p>Hola, @{items('ResolverBloques')?['nombre']}:</p><p>Tus gastos fueron aprobados por <b>S/ @{formatNumber(items('ResolverBloques')?['total'], 'N2')}</b>. Administración coordinará el reembolso.</p>@{outputs('TablaConFormato')}",
+                            "emailMessage/Importance": "Normal"
+                          },
+                          "host": {
+                            "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                            "operationId": "SendEmailV2",
+                            "connectionName": "shared_outlook"
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "expression": {
+                    "or": [
+                      {
+                        "greater": [
+                          "@items('ResolverBloques')?['total']",
+                          200
+                        ]
+                      },
+                      {
+                        "greater": [
+                          "@items('ResolverBloques')?['repetidos']",
+                          0
+                        ]
+                      }
+                    ]
+                  },
+                  "type": "If",
+                  "description": "Más de S/ 200 o posible duplicado"
+                }
+              },
+              "runAfter": {
+                "AgruparBloques": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "En paralelo: si el jefe tarda con una persona, las demás no esperan",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 20
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "ProbarFalla": [
+              "Succeeded"
+            ]
+          },
+          "type": "Scope"
+        },
+        "Catch": {
+          "actions": {
+            "FiltrarErrores": {
+              "type": "Query",
+              "inputs": {
+                "from": "@result('Try')",
+                "where": "@equals(item()?['status'], 'Failed')"
+              }
+            },
+            "LeerAtascados": {
+              "runAfter": {
+                "FiltrarErrores": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "table": "ReembolsosGastos",
+                  "$filter": "Estado eq 'En revisión' and IdEjecucion eq '@{workflow()?['run']?['name']}'",
+                  "$top": 5000
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "GetItems",
+                  "connectionName": "shared_sharepointonline"
+                }
+              },
+              "description": "Gastos que esta ejecución dejó a medias"
+            },
+            "DevolverAPendiente": {
+              "foreach": "@outputs('LeerAtascados')?['body/value']",
+              "actions": {
+                "ActualizarPendiente": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                      "table": "ReembolsosGastos",
+                      "id": "@items('DevolverAPendiente')?['ID']",
+                      "item/Estado": "Pendiente"
+                    },
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "operationId": "PatchItem",
+                      "connectionName": "shared_sharepointonline"
+                    }
+                  }
+                }
+              },
+              "runAfter": {
+                "LeerAtascados": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "description": "Así la próxima ejecución los vuelve a tomar",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 5
+                }
+              }
+            },
+            "AvisarFalla": {
+              "runAfter": {
+                "DevolverAPendiente": [
+                  "Succeeded",
+                  "Failed",
+                  "Skipped",
+                  "TimedOut"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "emailMessage/To": "@outputs('CorreoAdministracion')",
+                  "emailMessage/Subject": "Falló el flujo Control de reembolsos",
+                  "emailMessage/Body": "<p>El flujo falló en el paso <b>@{first(body('FiltrarErrores'))?['name']}</b>.</p><p>Gastos devueltos a Pendiente: <b>@{length(coalesce(outputs('LeerAtascados')?['body/value'], json('[]')))}</b>. Se volverán a procesar en la próxima ejecución.</p><p>Revisa el historial de ejecución. Algunos avisos pueden no haberse enviado.</p>",
+                  "emailMessage/Importance": "Normal"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_outlook",
+                  "operationId": "SendEmailV2",
+                  "connectionName": "shared_outlook"
+                }
+              }
+            },
+            "FinalizarConError": {
+              "runAfter": {
+                "AvisarFalla": [
+                  "Succeeded",
+                  "Failed",
+                  "TimedOut"
+                ]
+              },
+              "type": "Terminate",
+              "inputs": {
+                "runStatus": "Failed",
+                "runError": {
+                  "code": "ErrorReembolsos",
+                  "message": "Falló el control de reembolsos. Revisar el ámbito Try."
+                }
+              }
+            }
+          },
+          "runAfter": {
+            "Try": [
+              "Failed",
+              "TimedOut"
+            ]
+          },
+          "type": "Scope"
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}
