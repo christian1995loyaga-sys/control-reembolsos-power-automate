@@ -1,11 +1,11 @@
 <ImportExportXml version="9.2.26112.171" SolutionPackageVersion="9.2" languagecode="3082" generatedBy="CrmLive" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" OrganizationVersion="9.2.26112.171" OrganizationSchemaType="Standard" CRMServerServiceabilityVersion="9.2.26112.00171">
   <SolutionManifest>
-    <UniqueName>DistribuidoraAndinaReembolsos</UniqueName>
+    <UniqueName>DistribuidoraAndinaReembolsosSP2</UniqueName>
     <LocalizedNames>
-      <LocalizedName description="Distribuidora Andina - Control de reembolsos" languagecode="3082" />
+      <LocalizedName description="Distribuidora Andina - Reembolsos SharePoint v2" languagecode="3082" />
     </LocalizedNames>
     <Descriptions />
-    <Version>1.1.0.2</Version>
+    <Version>1.0.0.0</Version>
     <Managed>0</Managed>
     <Publisher>
       <UniqueName>dandinacurso</UniqueName>
@@ -76,9 +76,7 @@
         </Address>
       </Addresses>
     </Publisher>
-    <RootComponents>
-      <RootComponent type="29" id="{7c1e5a42-9b3d-4f60-8a17-c4010a5d2e91}" behavior="0" />
-    </RootComponents>
+    <RootComponents><RootComponent type="29" id="{3b7e1f60-2c4d-4a18-9e53-c4030a5d2e01}" behavior="0" /><RootComponent type="29" id="{3b7e1f60-2c4d-4a18-9e53-c4030a5d2e02}" behavior="0" /></RootComponents>
     <MissingDependencies />
   </SolutionManifest>
 </ImportExportXml>

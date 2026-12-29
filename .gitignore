@@ -2,3 +2,6 @@
 .env
 *.key
 *_original.zip
+
+# Contiene correos y sitio reales
+solucion/ReembolsosSharePoint-listo.zip

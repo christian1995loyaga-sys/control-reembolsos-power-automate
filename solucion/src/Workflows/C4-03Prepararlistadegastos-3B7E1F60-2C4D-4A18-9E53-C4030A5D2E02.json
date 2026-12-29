@@ -1,0 +1,479 @@
+{
+  "properties": {
+    "connectionReferences": {
+      "shared_sharepointonline": {
+        "runtimeSource": "embedded",
+        "connection": {
+          "connectionReferenceLogicalName": "dandina_c403_sharepointonline"
+        },
+        "api": {
+          "name": "shared_sharepointonline"
+        }
+      }
+    },
+    "definition": {
+      "$schema": "https://schema.management.azure.com/providers/Microsoft.Logic/schemas/2016-06-01/workflowdefinition.json#",
+      "contentVersion": "1.0.0.0",
+      "parameters": {
+        "$authentication": {
+          "defaultValue": {},
+          "type": "SecureObject"
+        },
+        "$connections": {
+          "defaultValue": {},
+          "type": "Object"
+        }
+      },
+      "triggers": {
+        "Iniciar": {
+          "type": "Request",
+          "kind": "Button",
+          "inputs": {
+            "schema": {
+              "type": "object",
+              "properties": {
+                "number": {
+                  "title": "Lote",
+                  "type": "number",
+                  "x-ms-dynamically-added": true,
+                  "description": "Lote de prueba: 1, 2 o 3",
+                  "x-ms-content-hint": "NUMBER"
+                }
+              },
+              "required": [
+                "number"
+              ]
+            }
+          }
+        }
+      },
+      "actions": {
+        "BuscarLista": {
+          "runAfter": {},
+          "type": "OpenApiConnection",
+          "inputs": {
+            "parameters": {
+              "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+              "parameters/method": "GET",
+              "parameters/uri": "_api/web/lists?$select=Id,Title&$filter=Title eq 'ReembolsosGastos'",
+              "parameters/headers": {
+                "Accept": "application/json;odata=nometadata",
+                "Content-Type": "application/json;odata=nometadata"
+              }
+            },
+            "host": {
+              "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+              "operationId": "HttpRequest",
+              "connectionName": "shared_sharepointonline"
+            }
+          }
+        },
+        "Columnas": {
+          "runAfter": {
+            "BuscarLista": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": [
+            "<Field Type='Text' Name='CodigoUsuario' StaticName='CodigoUsuario' DisplayName='CodigoUsuario' />",
+            "<Field Type='Text' Name='Nombre' StaticName='Nombre' DisplayName='Nombre' />",
+            "<Field Type='Text' Name='Correo' StaticName='Correo' DisplayName='Correo' />",
+            "<Field Type='DateTime' Name='FechaGasto' StaticName='FechaGasto' DisplayName='FechaGasto' Format='DateOnly' />",
+            "<Field Type='Text' Name='Motivo' StaticName='Motivo' DisplayName='Motivo' />",
+            "<Field Type='Text' Name='NrFactura' StaticName='NrFactura' DisplayName='NrFactura' />",
+            "<Field Type='Number' Name='Monto' StaticName='Monto' DisplayName='Monto' Decimals='2' />",
+            "<Field Type='Text' Name='Estado' StaticName='Estado' DisplayName='Estado'><Default>Pendiente</Default></Field>",
+            "<Field Type='Number' Name='TotalDia' StaticName='TotalDia' DisplayName='TotalDia' Decimals='2' />",
+            "<Field Type='Text' Name='MotivoRevision' StaticName='MotivoRevision' DisplayName='MotivoRevision' />",
+            "<Field Type='Text' Name='ResueltoPor' StaticName='ResueltoPor' DisplayName='ResueltoPor' />",
+            "<Field Type='Note' Name='ComentarioJefe' StaticName='ComentarioJefe' DisplayName='ComentarioJefe' RichText='FALSE' NumLines='4' />",
+            "<Field Type='DateTime' Name='FechaResolucion' StaticName='FechaResolucion' DisplayName='FechaResolucion' Format='DateTime' />",
+            "<Field Type='Text' Name='IdEjecucion' StaticName='IdEjecucion' DisplayName='IdEjecucion' />"
+          ],
+          "description": "Definición de cada columna de la lista"
+        },
+        "FaltaLaLista": {
+          "runAfter": {
+            "Columnas": [
+              "Succeeded"
+            ]
+          },
+          "type": "If",
+          "expression": {
+            "equals": [
+              "@length(outputs('BuscarLista')?['body']?['value'])",
+              0
+            ]
+          },
+          "description": "Solo la crea si no existe",
+          "else": {
+            "actions": {}
+          },
+          "actions": {
+            "CrearLista": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "{\"BaseTemplate\": 100, \"Title\": \"ReembolsosGastos\", \"Description\": \"Gastos por reembolsar de Distribuidora Andina (datos ficticios)\"}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "connectionName": "shared_sharepointonline"
+                }
+              }
+            },
+            "TituloOpcional": {
+              "runAfter": {
+                "CrearLista": [
+                  "Succeeded"
+                ]
+              },
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/getbytitle('ReembolsosGastos')/fields/getbyinternalnameortitle('Title')",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=verbose",
+                    "Content-Type": "application/json;odata=verbose",
+                    "X-HTTP-Method": "MERGE",
+                    "IF-MATCH": "*"
+                  },
+                  "parameters/body": "{\"__metadata\":{\"type\":\"SP.Field\"},\"Required\":false}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "connectionName": "shared_sharepointonline"
+                }
+              }
+            },
+            "CrearColumnas": {
+              "foreach": "@outputs('Columnas')",
+              "runAfter": {
+                "TituloOpcional": [
+                  "Succeeded"
+                ]
+              },
+              "type": "Foreach",
+              "runtimeConfiguration": {
+                "concurrency": {
+                  "repetitions": 1
+                }
+              },
+              "actions": {
+                "CrearColumna": {
+                  "runAfter": {},
+                  "type": "OpenApiConnection",
+                  "inputs": {
+                    "parameters": {
+                      "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                      "parameters/method": "POST",
+                      "parameters/uri": "_api/web/lists/getbytitle('ReembolsosGastos')/fields/createfieldasxml",
+                      "parameters/headers": {
+                        "Accept": "application/json;odata=verbose",
+                        "Content-Type": "application/json;odata=verbose"
+                      },
+                      "parameters/body": "{\"parameters\":{\"__metadata\":{\"type\":\"SP.XmlSchemaFieldCreationInformation\"},\"SchemaXml\":\"@{items('CrearColumnas')}\",\"Options\":24}}"
+                    },
+                    "host": {
+                      "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                      "operationId": "HttpRequest",
+                      "connectionName": "shared_sharepointonline"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "Lotes": {
+          "runAfter": {
+            "FaltaLaLista": [
+              "Succeeded"
+            ]
+          },
+          "type": "Compose",
+          "inputs": {
+            "1": [
+              {
+                "Title": "Gasto 01",
+                "CodigoUsuario": "E001",
+                "Nombre": "Luis Mena",
+                "Correo": "luis.mena@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Movilidad",
+                "Monto": 80,
+                "NrFactura": "F001-101",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 02",
+                "CodigoUsuario": "E002",
+                "Nombre": "Carla Díaz",
+                "Correo": "carla.diaz@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Alimentación",
+                "Monto": 200,
+                "NrFactura": "F001-110",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 03",
+                "CodigoUsuario": "E002",
+                "Nombre": "Carla Díaz",
+                "Correo": "carla.diaz@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Hospedaje",
+                "Monto": 150,
+                "NrFactura": "F001-111",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 04",
+                "CodigoUsuario": "E003",
+                "Nombre": "Jorge Ruiz",
+                "Correo": "jorge.ruiz@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Materiales",
+                "Monto": 500,
+                "NrFactura": "F001-120",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 05",
+                "CodigoUsuario": "E004",
+                "Nombre": "Marta Lara",
+                "Correo": "marta.lara@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Publicidad",
+                "Monto": 40,
+                "NrFactura": "F001-245",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 06",
+                "CodigoUsuario": "E004",
+                "Nombre": "Marta Lara",
+                "Correo": "marta.lara@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Publicidad",
+                "Monto": 40,
+                "NrFactura": "F001-245",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 07",
+                "CodigoUsuario": "E005",
+                "Nombre": "Pedro Soto",
+                "Correo": "pedro.soto@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Alimentación",
+                "Monto": 120,
+                "NrFactura": "F001-130",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 08",
+                "CodigoUsuario": "E005",
+                "Nombre": "Pedro Soto",
+                "Correo": "pedro.soto@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Movilidad",
+                "Monto": 80,
+                "NrFactura": "F001-131",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 09",
+                "CodigoUsuario": "E006",
+                "Nombre": "Ana Torres",
+                "Correo": "ana.torres@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Hospedaje",
+                "NrFactura": "F002-015",
+                "Monto": 120.5,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 10",
+                "CodigoUsuario": "E006",
+                "Nombre": "Ana Torres",
+                "Correo": "ana.torres@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Movilidad",
+                "NrFactura": "F002-016",
+                "Monto": 80,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 11",
+                "CodigoUsuario": "E007",
+                "Nombre": "Diego Paz",
+                "Correo": "diego.paz@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Alimentación",
+                "NrFactura": "F002-020",
+                "Monto": 99.9,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 12",
+                "CodigoUsuario": "E007",
+                "Nombre": "Diego Paz",
+                "Correo": "diego.paz@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Materiales",
+                "NrFactura": "F002-021",
+                "Monto": 100.1,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 13",
+                "CodigoUsuario": "E008",
+                "Nombre": "Rosa Vega",
+                "Correo": "rosa.vega@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Alimentación",
+                "NrFactura": "F001-130",
+                "Monto": 60,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 14",
+                "CodigoUsuario": "E009",
+                "Nombre": "Iván León",
+                "Correo": "ivan.leon@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Movilidad",
+                "NrFactura": "F002-030",
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 15",
+                "CodigoUsuario": "E010",
+                "Nombre": "Sara Campos",
+                "Correo": "sara.campos@example.com",
+                "FechaGasto": "2026-12-14T12:00:00Z",
+                "Motivo": "Hospedaje",
+                "NrFactura": "F002-040",
+                "Monto": 150,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 16",
+                "CodigoUsuario": "E010",
+                "Nombre": "Sara Campos",
+                "Correo": "sara.campos@example.com",
+                "FechaGasto": "2026-12-15T12:00:00Z",
+                "Motivo": "Hospedaje",
+                "NrFactura": "F002-041",
+                "Monto": 150,
+                "Estado": "Pendiente"
+              }
+            ],
+            "2": [
+              {
+                "Title": "Gasto 17",
+                "CodigoUsuario": "E001",
+                "Nombre": "Luis Mena",
+                "Correo": "luis.mena@example.com",
+                "FechaGasto": "2026-12-16T12:00:00Z",
+                "Motivo": "Movilidad",
+                "NrFactura": "F001-101",
+                "Monto": 80,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 18",
+                "CodigoUsuario": "E002",
+                "Nombre": "Carla Díaz",
+                "Correo": "carla.diaz@example.com",
+                "FechaGasto": "2026-12-16T12:00:00Z",
+                "Motivo": "Alimentación",
+                "NrFactura": "F001-112",
+                "Monto": 90,
+                "Estado": "Pendiente"
+              }
+            ],
+            "3": [
+              {
+                "Title": "Gasto 19",
+                "CodigoUsuario": "E011",
+                "Nombre": "Elena Ríos",
+                "Correo": "elena.rios@example.com",
+                "FechaGasto": "2026-12-17T12:00:00Z",
+                "Motivo": "Publicidad",
+                "NrFactura": "F003-001",
+                "Monto": 350,
+                "Estado": "Pendiente"
+              },
+              {
+                "Title": "Gasto 20",
+                "CodigoUsuario": "E012",
+                "Nombre": "Raúl Castro",
+                "Correo": "raul.castro@example.com",
+                "FechaGasto": "2026-12-17T12:00:00Z",
+                "Motivo": "Movilidad",
+                "NrFactura": "F003-002",
+                "Monto": 60,
+                "Estado": "Pendiente"
+              }
+            ]
+          },
+          "description": "1: casos base. 2: duplicado de días anteriores. 3: prueba de falla"
+        },
+        "CargarGastos": {
+          "foreach": "@outputs('Lotes')?[string(triggerBody()?['number'])]",
+          "runAfter": {
+            "Lotes": [
+              "Succeeded"
+            ]
+          },
+          "type": "Foreach",
+          "runtimeConfiguration": {
+            "concurrency": {
+              "repetitions": 1
+            }
+          },
+          "actions": {
+            "CrearGasto": {
+              "runAfter": {},
+              "type": "OpenApiConnection",
+              "inputs": {
+                "parameters": {
+                  "dataset": "https://contoso.sharepoint.com/sites/reembolsos",
+                  "parameters/method": "POST",
+                  "parameters/uri": "_api/web/lists/getbytitle('ReembolsosGastos')/items",
+                  "parameters/headers": {
+                    "Accept": "application/json;odata=nometadata",
+                    "Content-Type": "application/json;odata=nometadata"
+                  },
+                  "parameters/body": "@{string(items('CargarGastos'))}"
+                },
+                "host": {
+                  "apiId": "/providers/Microsoft.PowerApps/apis/shared_sharepointonline",
+                  "operationId": "HttpRequest",
+                  "connectionName": "shared_sharepointonline"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "templateName": null
+  },
+  "schemaVersion": "1.0.0.0"
+}

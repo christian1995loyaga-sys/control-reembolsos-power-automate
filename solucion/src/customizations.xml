@@ -2,8 +2,8 @@
   <Entities></Entities>
   <Roles></Roles>
   <Workflows>
-    <Workflow WorkflowId="{7c1e5a42-9b3d-4f60-8a17-c4010a5d2e91}" Name="C4-01 Control de reembolsos">
-      <JsonFileName>/Workflows/C4-01Controldereembolsos-7C1E5A42-9B3D-4F60-8A17-C4010A5D2E91.json</JsonFileName>
+    <Workflow WorkflowId="{3b7e1f60-2c4d-4a18-9e53-c4030a5d2e01}" Name="C4-03 Control de reembolsos con SharePoint">
+      <JsonFileName>/Workflows/C4-03ControldereembolsosconSharePoint-3B7E1F60-2C4D-4A18-9E53-C4030A5D2E01.json</JsonFileName>
       <Type>1</Type>
       <Subprocess>0</Subprocess>
       <Category>5</Category>
@@ -24,7 +24,32 @@
       <ModernFlowType>0</ModernFlowType>
       <PrimaryEntity>none</PrimaryEntity>
       <LocalizedNames>
-        <LocalizedName languagecode="3082" description="C4-01 Control de reembolsos" />
+        <LocalizedName languagecode="3082" description="C4-03 Control de reembolsos con SharePoint" />
+      </LocalizedNames>
+    </Workflow>
+    <Workflow WorkflowId="{3b7e1f60-2c4d-4a18-9e53-c4030a5d2e02}" Name="C4-03 Preparar lista de gastos">
+      <JsonFileName>/Workflows/C4-03Prepararlistadegastos-3B7E1F60-2C4D-4A18-9E53-C4030A5D2E02.json</JsonFileName>
+      <Type>1</Type>
+      <Subprocess>0</Subprocess>
+      <Category>5</Category>
+      <Mode>0</Mode>
+      <Scope>4</Scope>
+      <OnDemand>0</OnDemand>
+      <TriggerOnCreate>0</TriggerOnCreate>
+      <TriggerOnDelete>0</TriggerOnDelete>
+      <AsyncAutodelete>0</AsyncAutodelete>
+      <SyncWorkflowLogOnFailure>0</SyncWorkflowLogOnFailure>
+      <StateCode>0</StateCode>
+      <StatusCode>1</StatusCode>
+      <RunAs>1</RunAs>
+      <IsTransacted>1</IsTransacted>
+      <IntroducedVersion>1.0.0.0</IntroducedVersion>
+      <IsCustomizable>1</IsCustomizable>
+      <IsCustomProcessingStepAllowedForOtherPublishers>1</IsCustomProcessingStepAllowedForOtherPublishers>
+      <ModernFlowType>0</ModernFlowType>
+      <PrimaryEntity>none</PrimaryEntity>
+      <LocalizedNames>
+        <LocalizedName languagecode="3082" description="C4-03 Preparar lista de gastos" />
       </LocalizedNames>
     </Workflow>
   </Workflows>
@@ -37,17 +62,25 @@
   <CustomControls />
   <EntityDataProviders />
   <connectionreferences>
-    <connectionreference connectionreferencelogicalname="dandina_aprobaciones">
-      <connectionreferencedisplayname>Aprobaciones - Distribuidora Andina</connectionreferencedisplayname>
+    <connectionreference connectionreferencelogicalname="dandina_c403_approvals">
+      <connectionreferencedisplayname>Aprobaciones - Reembolsos v2</connectionreferencedisplayname>
       <connectorid>/providers/Microsoft.PowerApps/apis/shared_approvals</connectorid>
       <iscustomizable>1</iscustomizable>
       <promptingbehavior>0</promptingbehavior>
       <statecode>0</statecode>
       <statuscode>1</statuscode>
     </connectionreference>
-    <connectionreference connectionreferencelogicalname="dandina_outlook">
-      <connectionreferencedisplayname>Outlook.com - Distribuidora Andina</connectionreferencedisplayname>
+    <connectionreference connectionreferencelogicalname="dandina_c403_outlook">
+      <connectionreferencedisplayname>Outlook.com - Reembolsos v2</connectionreferencedisplayname>
       <connectorid>/providers/Microsoft.PowerApps/apis/shared_outlook</connectorid>
+      <iscustomizable>1</iscustomizable>
+      <promptingbehavior>0</promptingbehavior>
+      <statecode>0</statecode>
+      <statuscode>1</statuscode>
+    </connectionreference>
+    <connectionreference connectionreferencelogicalname="dandina_c403_sharepointonline">
+      <connectionreferencedisplayname>SharePoint - Reembolsos v2</connectionreferencedisplayname>
+      <connectorid>/providers/Microsoft.PowerApps/apis/shared_sharepointonline</connectorid>
       <iscustomizable>1</iscustomizable>
       <promptingbehavior>0</promptingbehavior>
       <statecode>0</statecode>
